@@ -1,0 +1,58 @@
+Project scratch notes
+=====================
+
+Display
+- Model: Waveshare 5.65" e‑Paper (F), ACeP 7‑color
+- Resolution: 600 × 448
+- Colors: white, black, green, blue, red, yellow, orange
+- Interface: 4‑wire SPI + DC, RST, BUSY
+- Logic level: 3.3 V
+- Refresh: full update only, ~15–30 s typical
+
+MCU/Board
+- Primary: Raspberry Pi Pico 2 (RP2350)
+- Also compatible: Raspberry Pi Pico (RP2040)
+
+SPI and pins (defaults in code, override via CMake -D flags)
+- SPI port: spi1
+- SCK = GPIO 10, MOSI = GPIO 11 (MISO unused)
+- CS = GPIO 13, DC = GPIO 8, RST = GPIO 9, BUSY = GPIO 12
+- SPI mode: 0 (CPOL=0, CPHA=0), MSB first, ~10 MHz
+
+Driver quick facts
+- Framebuffer: 4 bpp (2 pixels per byte), size = 600*448/2 = 134,400 bytes
+- Pixel packing: high nibble = even pixel, low nibble = odd pixel
+- Key commands used:
+  - 0x04 Power On
+  - 0x02 Power Off
+  - 0x07 Deep Sleep (with key 0xA5)
+  - 0x06 Booster Soft Start (typ {0x17,0x17,0x17})
+  - 0x00 Panel Setting (typ {0xEF,0x08})
+  - 0x61 Resolution (600x448 -> {0x02,0x58,0x01,0xC0})
+  - 0x50 VCOM & Data Interval (typ {0x11,0x07})
+  - 0x10 Data Start Transmission (framebuffer write)
+  - 0x12 Display Refresh
+
+BUSY polarity note
+- Configure at runtime via epd_runtime_cfg_t:
+  - busy_true_is_busy = true  -> BUSY=1 means busy (common on some boards)
+  - busy_true_is_busy = false -> BUSY=0 means busy (some revisions)
+- Symptom: stuck waiting or instant returns -> flip this setting.
+
+Known tweak points (if colors/hangs appear)
+- Try adjusting 0x50 (VCOM & Data Interval) and/or 0x00 (Panel Setting)
+- Verify BUSY polarity as above
+
+Build (Pico SDK)
+1) export PICO_SDK_PATH=/path/to/pico-sdk
+2) mkdir build && cd build
+3) cmake .. -DPICO_BOARD=pico2
+4) make -j
+5) Flash pico2_epd_demo.uf2
+
+Repo files of interest
+- src/epd5in65f.h/.c  (driver)
+- src/hal_pico.c      (Pico HAL + SPI/GPIO init helper)
+- src/main.c          (7‑color vertical bars demo)
+
+
